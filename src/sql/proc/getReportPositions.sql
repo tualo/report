@@ -29,7 +29,8 @@ set flds = concat(
         ',',
         '"artikelgruppen_artikelnummer",`artikelgruppen`.`artikelnummer`,',
         '"warengruppen_wgsort",`warengruppen`.`wgsort`,',
-        '"mengeneinheiten_symbol",`mengeneinheiten`.`symbol`'
+        '"mengeneinheiten_symbol",`mengeneinheiten`.`symbol`,',
+        '"zugferd_code",`mengeneinheiten`.`code`'
     );
 --    POSITIONEN SQL
 SET @SQL = concat(
