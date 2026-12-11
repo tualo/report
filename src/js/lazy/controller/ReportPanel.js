@@ -747,6 +747,8 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
                     if (report.success) {
                         me.getViewModel().get('record').set('id', report.data.id);
                         me.reportData(me.getViewModel().get('record').get('tabellenzusatz'), me.getViewModel().get('record').get('id'));
+                    } else {
+                        Ext.Msg.alert('Stornierung nicht möglich', Ext.String.htmlEncode(report.msg || 'Der Beleg konnte nicht storniert werden.'));
                     }
                 } else if (btn === 'no') {
                     console.log('No pressed');

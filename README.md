@@ -1,5 +1,17 @@
 # report
 
+## Belege stornieren
+
+Ein Beleg kann nur einmal storniert werden. Existiert seine ID bereits als
+`source` in `blg_rejected_<belegart>`, wird die Anfrage abgelehnt, ohne einen
+weiteren Stornobeleg zu erzeugen. Der Originalbeleg wird während der Stornierung
+gesperrt; Stornobeleg und Zuordnung werden gemeinsam gespeichert.
+
+Regressionstest: `REPORT_TEST_PORT=<port> php tests/reject.php` gegen eine
+isolierte MariaDB auf `127.0.0.1` mit passwortlosem Root-Zugang ausführen.
+Der Test nutzt das benachbarte BSC-Paket (`../bsc/src`); der Pfad ist mit
+`REPORT_TEST_BSC_SRC` überschreibbar.
+
 ## Positionsverweise
 
 `setReport` übernimmt optionale `vid_references`-Arrays an Positionen, z. B.

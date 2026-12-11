@@ -106,6 +106,7 @@ class Report extends \Tualo\Office\Basic\RouteWrapper
                 App::result('data', $report);
                 App::result('success', true);
             } catch (Exception $e) {
+                App::result('success', false);
                 App::result('msg', $e->getMessage());
             }
         }, ['get'], true);

@@ -78,21 +78,47 @@ class Report
         string $type,
         string $reportnumber
     ): mixed {
-        $report = self::convert($type, $reportnumber, $type, -1);
-        $db = App::get('session')->getDB();
+        if (!preg_match('/\A[A-Za-z0-9_]+\z/', $type) || !preg_match('/\A[0-9]+\z/', $reportnumber)) {
+            throw new \InvalidArgumentException('Ungültige Belegart oder Beleg-ID.');
+        }
 
+        $db = App::get('session')->getDB();
+        if ((int) $db->singleValue('select @@in_transaction as active', [], 'active') !== 0) {
+            throw new \RuntimeException('Die Stornierung benötigt eine eigene Transaktion.');
+        }
+
+        $db->execute('start transaction');
         try {
-            $sql = 'insert into blg_rejected_' . $type . '(tabellenzusatz,source,destination) values ({totype},{source},{destination})';
-            $db->direct($sql, [
-                'source'        => $reportnumber,
+            $source = $db->singleValue('select id from blg_hdr_' . $type . ' where id = {id} for update', [
+                'id' => $reportnumber
+            ], 'id');
+            if ($source === false) {
+                throw new \RuntimeException('Der Beleg wurde nicht gefunden.');
+            }
+
+            $rejectedTable = 'blg_rejected_' . $type;
+            if ($db->singleValue('select source from ' . $rejectedTable . ' where source = {source}', [
+                'source' => $source
+            ], 'source') !== false) {
+                throw new \RuntimeException('Dieser Beleg wurde bereits storniert.');
+            }
+
+            $report = self::convert($type, $source, $type, -1);
+            if (!isset($report['id']) || $report['id'] <= 0) {
+                throw new \RuntimeException('Es wurde kein gültiger Stornobeleg erzeugt.');
+            }
+
+            $db->direct('insert into ' . $rejectedTable . ' (tabellenzusatz,source,destination) values ({totype},{source},{destination})', [
+                'source'        => $source,
                 'destination'   => $report['id'],
                 'totype'        => $type
             ]);
-        } catch (\Exception $e) {
-            App::result('error', $e->getMessage());
+            $db->execute('commit');
+            return $report;
+        } catch (\Throwable $e) {
+            $db->execute('rollback');
+            throw $e;
         }
-
-        return $report;
     }
 
     public static function set(
