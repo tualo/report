@@ -333,7 +333,7 @@ class Report
             $data['rejected_source'] = $db->directSingleHash('select source from blg_rejected_' . $type . ' where destination = {id}', [
                 'id' => $data['id'] ?? -1
             ], 'source');
-            $data['is_rejected'] = $data['rejected_source'] !== 0;
+            $data['is_rejected'] = $data['rejected_source'] !== false;
         } catch (\Exception $e) {
         }
 
