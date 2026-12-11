@@ -57,22 +57,24 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
         let me = this, sel = null, view = this.getView();
         if (fld.name == 'referencenr') {
-            console.log('onFormFieldChanged', arguments, fld.getStore().isLoaded());
-            if (
-                (typeof fld.picker != 'undefined') &&
-                (typeof fld.picker.getSelection == 'function')
-            ) {
-                sel = fld.picker.getSelection();
-                console.log('onFormFieldChanged !!!', arguments, fld.name);
-                if ((sel.length > 0) && (sel[0].get('referencenr') != null)) {
-                    if (sel[0].get('__rownumber') == 0) return;
+            if (typeof fld.getStore == 'function') {
+                console.log('onFormFieldChanged', arguments, fld.getStore().isLoaded());
+                if (
+                    (typeof fld.picker != 'undefined') &&
+                    (typeof fld.picker.getSelection == 'function')
+                ) {
+                    sel = fld.picker.getSelection();
+                    console.log('onFormFieldChanged !!!', arguments, fld.name);
+                    if ((sel.length > 0) && (sel[0].get('referencenr') != null)) {
+                        if (sel[0].get('__rownumber') == 0) return;
 
-                    view.getForm().setValues({
-                        referencenr: sel[0].get('referencenr'),
-                        costcenter: sel[0].get('costcenter'),
-                        address: sel[0].get('address')
-                    });
+                        view.getForm().setValues({
+                            referencenr: sel[0].get('referencenr'),
+                            costcenter: sel[0].get('costcenter'),
+                            address: sel[0].get('address')
+                        });
 
+                    }
                 }
             }
         }
