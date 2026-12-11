@@ -324,6 +324,19 @@ class Report
                 'error' => $e->getMessage()
             ];
         }
+
+
+        $data['is_rejected'] = false;
+        $data['rejected_source'] = 0;
+        try {
+
+            $data['rejected_source'] = $db->directSingleHash('select source from blg_rejected_' . $type . ' where destination = {id}', [
+                'id' => $data['id'] ?? -1
+            ], 'source');
+            $data['is_rejected'] = $data['rejected_source'] !== 0;
+        } catch (\Exception $e) {
+        }
+
         /*
         create or replace view  view_blg_additional_information as 
 select
