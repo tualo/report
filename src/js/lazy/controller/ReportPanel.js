@@ -150,9 +150,36 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
     },
     save: async function () {
         let view = this.getView(),
+            form = view.getForm(),
+            values = form.getValues(false, false, false, true),
             isnew = false,
             original = this.getViewModel().get('loadedRecord'),
-            o = { ...view.getForm().getValues(false, false, false, true), ...original };
+            o = { ...values, ...original },
+            referenceField = form.findField('referencenr');
+        if (referenceField) {
+            o.referencenr = referenceField.getValue();
+            if ('costcenter' in values) o.costcenter = values.costcenter;
+            if ('address' in values) o.address = values.address;
+
+            // The reference dropdown uses a combined customer and cost center key.
+            if (typeof o.referencenr === 'string') {
+                let relation = o.referencenr.match(/^([^|]*)\|(-?[0-9]+)$/);
+                if (relation) {
+                    o.referencenr = relation[1];
+                    o.costcenter = Number(relation[2]);
+                }
+            }
+        }
+        if ((!Number.isInteger(o.referencenr) && typeof o.referencenr !== 'string')
+            || ['', '0'].includes(String(o.referencenr).trim())) {
+            const message = 'Bitte eine Kundennummer auswählen.';
+            if (referenceField) {
+                referenceField.markInvalid(message);
+                referenceField.focus();
+            }
+            Ext.toast({ html: message, title: 'Fehler beim Speichern', align: 't' }, 2000);
+            return;
+        }
         view.setDisabled(true);
         if (o.id <= 0) {
             isnew = true;
@@ -211,7 +238,7 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
                     d.beleg = o.id;
                     d.reportnr = o.id;
                 }
-                if (id == 0) delete d.id;
+                if (d.id == 0) delete d.id;
                 o.positions.push(d);
                 /*
                 if ((d.id == 0) && (d.amount == 0)) {

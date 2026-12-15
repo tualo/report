@@ -22,7 +22,7 @@ und speichert ihn in den entsprechenden Datenbanktabellen. Sie führt folgende S
 
 Parameter:
   - reporttype: Typ des Berichts (z.B. "invoice", "order"), bestimmt die verwendeten Tabellen
-  - in_json: JSON-Objekt mit Header-Daten und einem Array "positions" für die Positionen
+  - in_json: JSON-Objekt mit Header-Daten, der Pflichtangabe "referencenr" und einem Array "positions"
   - out_json: Ausgabeparameter mit dem vollständig gespeicherten Beleg inkl. aller IDs
 
 Voraussetzungen:
@@ -37,7 +37,7 @@ Fehlerbehandlung:
 
 Beispiel JSON-Input:
   {
-    "customer_id": 123,
+    "referencenr": 123,
     "date": "2026-01-22",
     "total": 100.00,
     "positions": [
@@ -62,8 +62,16 @@ BEGIN
     DECLARE i int;
     DECLARE j int;
     DECLARE sql_command varchar(1000);
+    DECLARE customer_reference LONGTEXT;
     DECLARE reference_vid LONGTEXT;
     DECLARE reference_type LONGTEXT;
+
+    SET customer_reference = JSON_VALUE(in_json, '$.referencenr');
+    IF customer_reference IS NULL
+        OR JSON_TYPE(JSON_EXTRACT(in_json, '$.referencenr')) NOT IN ('INTEGER', 'STRING')
+        OR customer_reference REGEXP '^[[:space:]]*0?[[:space:]]*$' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Bitte eine Kundennummer auswählen.';
+    END IF;
 
     -- Template for DSX request
     SET dsx_request = JSON_OBJECT(

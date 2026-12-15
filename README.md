@@ -1,5 +1,13 @@
 # report
 
+## Belege speichern
+
+Die Kundennummer (`referencenr`) ist beim Anlegen und Ändern eines Belegs
+Pflicht. Fehlende Werte, Leerzeichen und der Platzhalter `0` werden vor dem
+Schreiben abgelehnt. Führende Nullen einer Kundennummer bleiben erhalten.
+Für bestehende Installationen muss das Report-Setup die Prozedur `setReport`
+aktualisieren.
+
 ## Belege stornieren
 
 Ein Beleg kann nur einmal storniert werden. Existiert seine ID bereits als
