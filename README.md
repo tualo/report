@@ -5,6 +5,8 @@
 Die Kundennummer (`referencenr`) ist beim Anlegen und Ändern eines Belegs
 Pflicht. Fehlende Werte, Leerzeichen und der Platzhalter `0` werden vor dem
 Schreiben abgelehnt. Führende Nullen einer Kundennummer bleiben erhalten.
+Ist im Editor nur `kundennummer` vorhanden, wird sie als `referencenr`
+übernommen. Ein bereits gültiger Bezug hat Vorrang.
 Für bestehende Installationen muss das Report-Setup die Prozedur `setReport`
 aktualisieren.
 

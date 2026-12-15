@@ -65,11 +65,14 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
                 ) {
                     sel = fld.picker.getSelection();
                     console.log('onFormFieldChanged !!!', arguments, fld.name);
-                    if ((sel.length > 0) && (sel[0].get('referencenr') != null)) {
+                    if (sel.length > 0) {
                         if (sel[0].get('__rownumber') == 0) return;
 
+                        const referencenr = this.resolveReferenceNr(sel[0].get('referencenr'), sel[0].get('kundennummer'));
+                        if (referencenr === undefined) return;
+
                         view.getForm().setValues({
-                            referencenr: sel[0].get('referencenr'),
+                            referencenr: referencenr,
                             costcenter: sel[0].get('costcenter'),
                             address: sel[0].get('address')
                         });
@@ -78,6 +81,10 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
                 }
             }
         }
+    },
+    resolveReferenceNr: function (...candidates) {
+        return candidates.find(value => (typeof value === 'string' || Number.isInteger(value))
+            && !['', '0'].includes(String(value).trim()));
     },
 
     getAddress: async function (referencenr) {
@@ -136,23 +143,8 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
         }
     },
     getReportHeader: function () {
-        let view = this.getView(),
-            original = this.getViewModel().get('loadedRecord'),
-            o = { ...view.getForm().getValues(false, false, false, true), ...original };
-        for (let k in o) {
-            if (o.hasOwnProperty(k)) {
-                if (o[k] == null) delete o[k];
-                if (o[k] instanceof Date) o[k] = Ext.util.Format.date(o[k], 'Y-m-d');
-            }
-        }
-        return o;
-        //return this.getView().getForm().getValues(false, false, false, true);
-    },
-    save: async function () {
-        let view = this.getView(),
-            form = view.getForm(),
+        let form = this.getView().getForm(),
             values = form.getValues(false, false, false, true),
-            isnew = false,
             original = this.getViewModel().get('loadedRecord'),
             o = { ...values, ...original },
             referenceField = form.findField('referencenr');
@@ -170,8 +162,22 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
                 }
             }
         }
-        if ((!Number.isInteger(o.referencenr) && typeof o.referencenr !== 'string')
-            || ['', '0'].includes(String(o.referencenr).trim())) {
+        o.referencenr = this.resolveReferenceNr(
+            o.referencenr, 'kundennummer' in values ? values.kundennummer : o.kundennummer
+        );
+        for (let k in o) {
+            if (o.hasOwnProperty(k)) {
+                if (o[k] == null) delete o[k];
+                if (o[k] instanceof Date) o[k] = Ext.util.Format.date(o[k], 'Y-m-d');
+            }
+        }
+        return o;
+    },
+    save: async function () {
+        let view = this.getView(),
+            o = this.getReportHeader(),
+            referenceField = view.getForm().findField('referencenr');
+        if (o.referencenr === undefined) {
             const message = 'Bitte eine Kundennummer auswählen.';
             if (referenceField) {
                 referenceField.markInvalid(message);
@@ -181,15 +187,7 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
             return;
         }
         view.setDisabled(true);
-        if (o.id <= 0) {
-            isnew = true;
-        }
-        for (let k in o) {
-            if (o.hasOwnProperty(k)) {
-                if (o[k] == null) delete o[k];
-                if (o[k] instanceof Date) o[k] = Ext.util.Format.date(o[k], 'Y-m-d');
-            }
-        }
+        const isnew = o.id <= 0;
         o.texts = []
 
         if (this.headtextElement) {
@@ -441,13 +439,19 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
                 body: JSON.stringify(this.getViewModel().get('record').getData())
             }).then((response) => { return response.json() });
         if (data.success) {
-            let positions = [];
+                let positions = [],
+                    loadedHeader = data.data;
 
             if (!Ext.isEmpty(model.get('loadedRecord'))) {
                 // merge loadedRecord into the new record
                 data.data = Ext.apply({}, model.get('loadedRecord'), data.data);
                 console.log('merged data', data.data);
             }
+            const referencenr = this.resolveReferenceNr(
+                data.data.referencenr, loadedHeader.referencenr, data.data.kundennummer, loadedHeader.kundennummer
+            );
+            if (referencenr !== undefined) data.data.referencenr = referencenr;
+
             let record = Ext.create('Tualo.DataSets.model.View_editor_blg_hdr_' + tabellenzusatz, data.data);
 
             console.log('reportData', record.data, view.getForm().getValues());
@@ -456,7 +460,15 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
                 record.data.address = await this.getAddress(record.data.referencenr);
             }
-            view.getForm().setValues(record.data);
+            const form = view.getForm(),
+                referenceField = form.findField('referencenr');
+            if (referencenr !== undefined &&
+                referenceField?.tablename === 'view_editor_relation_' + tabellenzusatz &&
+                referenceField.valueField === 'id') {
+                form.setValues({ ...record.data, referencenr: referencenr + '|' + (record.data.costcenter ?? 0) });
+            } else {
+                form.setValues(record.data);
+            }
 
             if (!Ext.isEmpty(data.data.positions)) {
                 data.data.positions.forEach((item) => {
