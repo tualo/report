@@ -58,9 +58,7 @@ SET @SQL = concat(
         
     WHERE beleg = ',
         in_id,
-    group by pos.id
-        '
-
+'
     '
     );
 PREPARE stmt

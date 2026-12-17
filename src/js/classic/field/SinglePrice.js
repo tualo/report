@@ -1,8 +1,5 @@
-Ext.define('Tualo.report.data.field.SinglePrice', {
-    extend: 'Ext.data.field.Number',
-    alias: [
-        'data.field.tualoreportsingleprice'
-    ],
+Ext.define('Tualo.report.data.field.SinglePriceClassic', {
+    override: 'Tualo.report.data.field.SinglePrice',
     convert: function (v, rec) {
         console.log('SinglePrice', rec.get('article'), this._queriedArticles, rec.modified);
         let doQuery = false,

@@ -10,7 +10,8 @@ Ext.define('Tualo.report.data.field.SinglePriceDiscount', {
             state = rec._singlePriceDiscountState;
         if (!state) {
             state = rec._singlePriceDiscountState = {
-                article: article,
+                article: rec.modified && Object.prototype.hasOwnProperty.call(rec.modified, 'article')
+                    ? rec.modified.article : article,
                 pending: [],
                 selection: 0
             };
