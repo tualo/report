@@ -15,6 +15,7 @@ Ext.define('Tualo.report.lazy.ReportPanel', {
     },
     config: {
         record: null,
+        dsPanel: null
     },
     bodyPadding: 10,
     layout: {

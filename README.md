@@ -2,6 +2,10 @@
 
 ## Belege speichern
 
+Im geöffneten Belegformular verwendet „Speichern“ in der DS-Toolbar dieselbe
+Speicherfunktion wie der Belegeditor. Aus der Listenansicht bleibt die normale
+DS-Speicherfunktion erhalten.
+
 Die Kundennummer (`referencenr`) ist beim Anlegen und Ändern eines Belegs
 Pflicht. Fehlende Werte, Leerzeichen und der Platzhalter `0` werden vor dem
 Schreiben abgelehnt. Führende Nullen einer Kundennummer bleiben erhalten.
@@ -12,10 +16,17 @@ aktualisieren.
 
 ## Belege stornieren
 
+Minus in der DS-Toolbar storniert nach einer Bestätigung genau einen
+ausgewählten, gespeicherten Beleg. Es wird kein Datensatz gelöscht.
+
 Ein Beleg kann nur einmal storniert werden. Existiert seine ID bereits als
 `source` in `blg_rejected_<belegart>`, wird die Anfrage abgelehnt, ohne einen
 weiteren Stornobeleg zu erzeugen. Der Originalbeleg wird während der Stornierung
-gesperrt; Stornobeleg und Zuordnung werden gemeinsam gespeichert.
+gesperrt; Stornobeleg und Zuordnung werden gemeinsam gespeichert. Vor dem
+Commit werden die gespeicherten Positionen einzeln verglichen, einschließlich
+mehrfach vorkommender Positionen: Artikel, Konto, Einzelpreis und Steuersatz
+bleiben gleich, Menge, Netto, Steuer und Brutto haben das entgegengesetzte
+Vorzeichen. Bei Abweichungen wird die gesamte Stornierung zurückgerollt.
 
 Regressionstest: `REPORT_TEST_PORT=<port> php tests/reject.php` gegen eine
 isolierte MariaDB auf `127.0.0.1` mit passwortlosem Root-Zugang ausführen.

@@ -127,6 +127,7 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
     loadRecord: function (record) {
         console.log('loadRecord>>>>>>>>>>>>>>>>>>>', record);
+        this.loadedReport = null;
         this.getViewModel().set('record', record);
         this.getViewModel().set('loadedRecord', record.data);
 
@@ -173,9 +174,18 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
         }
         return o;
     },
+    isReportReady: function () {
+        return !!this.loadedReport && this.loadedReport === this.getViewModel().get('record');
+    },
     save: async function () {
-        let view = this.getView(),
-            o = this.getReportHeader(),
+        const view = this.getView();
+        if (view.isDisabled()) return;
+        if (!this.isReportReady()) {
+            Ext.toast({ html: 'Der Beleg ist noch nicht geladen.', title: 'Speichern nicht möglich', align: 't' });
+            return;
+        }
+        const record = this.getViewModel().get('record');
+        let o = this.getReportHeader(),
             referenceField = view.getForm().findField('referencenr');
         if (o.referencenr === undefined) {
             const message = 'Bitte eine Kundennummer auswählen.';
@@ -266,31 +276,30 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
 
 
-        let data = await fetch(
-            './report/' + this.getViewModel().get('record').get('tabellenzusatz') + '/' + this.getViewModel().get('record').get('id'),
-            {
+        let data;
+        try {
+            const response = await fetch('./report/' + record.get('tabellenzusatz') + '/' + record.get('id'), {
                 method: 'PUT',
                 headers: {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify(o)
-            }
-        ).then((response) => { return response.json() });
-        view.setDisabled(false);
-        if (data.success) {
-
-            //this.loadRecord(data.data);
-            this.getViewModel().get('record').set(data.data);
-            this.reportData(this.getViewModel().get('record').get('tabellenzusatz'), data.data.id);
-            view.up().up().getViewModel().set('viewTypeOnLoad', 'form');
-            view.up().up().getComponent('list').getStore().load({
-                callback: function () {
-                    setTimeout(() => {
-                        let r = view.up().up().getComponent('list').getStore().findExact('id', data.data.id);
-                        view.up().up().getComponent('list').getSelectionModel().select(r);
-                    }, 500);
-                }
             });
+            data = await response.json();
+        } catch (error) {
+            console.error('Beleg konnte nicht gespeichert werden:', error);
+            Ext.toast({ html: 'Das Ergebnis der Speicherung konnte nicht ermittelt werden.', title: 'Fehler beim Speichern', align: 't' });
+            return;
+        } finally {
+            if (!view.destroyed) view.setDisabled(false);
+        }
+        if (data.success) {
+            if (view.destroyed) return;
+            if (this.getViewModel().get('record') === record) {
+                record.set(data.data);
+                this.reportData(record.get('tabellenzusatz'), data.data.id);
+            }
+            this.reloadDsReport(data.data.id);
         } else {
 
             Ext.toast({
@@ -411,6 +420,10 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
     reportData: async function (tabellenzusatz, id) {
         let view = this.getView(),
             model = this.getViewModel();
+        const source = model.get('record');
+        const request = this.reportRequest = {};
+        this.loadedReport = null;
+        view.fireEvent('report_loading', this);
         view.getForm().reset(true);
         if (this.positionsList)
             this.positionsList.getStore().removeAll();
@@ -430,14 +443,25 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
 
         }
-        let config = this.getViewModel().get('config'),
-            data = await fetch('./report/' + tabellenzusatz + '/' + id, {
+        const config = model.get('config');
+        const isCurrent = () => !view.destroyed && this.reportRequest === request &&
+            model.get('record') === source && String(source.get('id')) === String(id);
+        let data;
+        try {
+            const response = await fetch('./report/' + tabellenzusatz + '/' + id, {
                 method: 'POST',
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify(this.getViewModel().get('record').getData())
-            }).then((response) => { return response.json() });
+                body: JSON.stringify(source.getData())
+            });
+            data = await response.json();
+        } catch (error) {
+            console.error('Beleg konnte nicht geladen werden:', error);
+            if (isCurrent()) Ext.Msg.alert('Fehler', 'Der Beleg konnte nicht geladen werden.');
+            return;
+        }
+        if (!isCurrent()) return;
         if (data.success) {
                 let positions = [],
                     loadedHeader = data.data;
@@ -460,6 +484,7 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
                 record.data.address = await this.getAddress(record.data.referencenr);
             }
+            if (!isCurrent()) return;
             const form = view.getForm(),
                 referenceField = form.findField('referencenr');
             if (referencenr !== undefined &&
@@ -535,7 +560,10 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
 
             this.positionsList.getStore().loadData(positions);
 
+            this.loadedReport = source;
             this.getView().fireEvent('report_ready', this);
+        } else {
+            Ext.Msg.alert('Fehler', Ext.String.htmlEncode(data.msg || 'Der Beleg konnte nicht geladen werden.'));
         }
     },
 
@@ -768,36 +796,60 @@ Ext.define('Tualo.report.lazy.controller.ReportPanel', {
     },
 
 
+    reloadDsReport: function (id) {
+        const dsPanel = this.getView().getDsPanel();
+        if (!dsPanel || dsPanel.destroyed) return;
+        const list = dsPanel.getComponent('list');
+        list.getStore().load({
+            callback: function (records, operation, successful) {
+                if (!successful || list.destroyed) return;
+                const record = records.find(item => String(item.get('id')) === String(id));
+                if (record) list.getSelectionModel().select(record);
+            }
+        });
+    },
+
     reject: function () {
-        let me = this;
+        this.rejectRecord(this.getViewModel().get('record'));
+    },
+
+    rejectRecord: function (record) {
+        const view = this.getView();
+        const id = record?.get('id');
+        const type = record?.get('tabellenzusatz');
+        if (!(id > 0) || !type) {
+            Ext.Msg.alert('Stornierung nicht möglich', 'Bitte wählen Sie einen gespeicherten Beleg aus.');
+            return;
+        }
         Ext.Msg.show({
             title: 'Stornieren?',
             message: 'Möchten Sie diesen Beleg wirklich stornieren?',
             buttons: Ext.Msg.YESNOCANCEL,
             icon: Ext.Msg.QUESTION,
-            fn: async function (btn) {
-                if (btn === 'yes') {
-                    let report = await fetch(
-                        './rejectreport/' + me.getViewModel().get('record').get('tabellenzusatz') + '/' + me.getViewModel().get('record').get('id') + '',
-                        {
-                            method: 'GET'
-                        }
-                    ).then((response) => { return response.json() });
-                    if (report.success) {
-                        me.getViewModel().get('record').set('id', report.data.id);
-                        me.reportData(me.getViewModel().get('record').get('tabellenzusatz'), me.getViewModel().get('record').get('id'));
-                    } else {
-                        Ext.Msg.alert('Stornierung nicht möglich', Ext.String.htmlEncode(report.msg || 'Der Beleg konnte nicht storniert werden.'));
-                    }
-                } else if (btn === 'no') {
-                    console.log('No pressed');
-                } else {
-                    console.log('Cancel pressed');
+            fn: async (btn) => {
+                if (btn !== 'yes' || view.destroyed) return;
+                let report;
+                try {
+                    const response = await fetch('./rejectreport/' + encodeURIComponent(type) + '/' + encodeURIComponent(id));
+                    report = await response.json();
+                } catch (error) {
+                    console.error('Stornierung fehlgeschlagen:', error);
+                    Ext.Msg.alert('Stornierung nicht möglich', 'Das Ergebnis der Stornierung konnte nicht ermittelt werden.');
+                    return;
+                }
+                if (!report.success) {
+                    Ext.Msg.alert('Stornierung nicht möglich', Ext.String.htmlEncode(report.msg || 'Der Beleg konnte nicht storniert werden.'));
+                    return;
+                }
+                if (view.destroyed) return;
+                if (view.getDsPanel()) {
+                    this.reloadDsReport(report.data.id);
+                } else if (this.getViewModel().get('record') === record) {
+                    record.set('id', report.data.id);
+                    this.reportData(type, report.data.id);
                 }
             }
         });
-
-
     },
     pay: function () {
         Ext.getApplication().redirectTo('payreport/' + this.getViewModel().get('record').get('tabellenzusatz') + '/' + this.getViewModel().get('record').get('id'));

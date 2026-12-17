@@ -25,6 +25,16 @@ Ext.define('Tualo.report.Panel', {
         
         */
     ],
+    afterRender: function () {
+        this.callParent(arguments);
+        const owner = this.up();
+        if (owner?.getComponent?.('form') === this) {
+            owner.getController()?.onFormRegister?.(this);
+        }
+    },
+    setDsPanel: function (panel, toolbar) {
+        this.getController().setDsPanel(panel, toolbar);
+    },
     loadRecord: function (record) {
         this.getController().loadRecord(record);
     }

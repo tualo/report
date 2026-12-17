@@ -3,6 +3,7 @@
 namespace Tualo\Office\Report;
 
 use Tualo\Office\Basic\TualoApplication as App;
+use Tualo\Office\Basic\MYSQL\Database_mysql;
 
 class Report
 {
@@ -103,9 +104,17 @@ class Report
                 throw new \RuntimeException('Dieser Beleg wurde bereits storniert.');
             }
 
+            $positionTable = 'blg_pos_' . $type;
+            $expected = self::cancellationPositions($db, $positionTable, $source, true);
             $report = self::convert($type, $source, $type, -1);
-            if (!isset($report['id']) || $report['id'] <= 0) {
+            if (!isset($report['id']) || $report['id'] <= 0 || (string) $report['id'] === (string) $source) {
                 throw new \RuntimeException('Es wurde kein gültiger Stornobeleg erzeugt.');
+            }
+            if ($expected !== self::cancellationPositions($db, $positionTable, $report['id'], false)) {
+                throw new \RuntimeException(
+                    'Die Stornierung wurde zurückgerollt: Die Stornopositionen entsprechen nicht exakt dem Original. '
+                    . 'Geprüft wurden Positionsanzahl, Artikel, Konto, Menge, Einzelpreis, Netto, Steuer, Steuersatz und Brutto.'
+                );
             }
 
             $db->direct('insert into ' . $rejectedTable . ' (tabellenzusatz,source,destination) values ({totype},{source},{destination})', [
@@ -119,6 +128,24 @@ class Report
             $db->execute('rollback');
             throw $e;
         }
+    }
+
+    private static function cancellationPositions(Database_mysql $db, string $table, int|string $reportId, bool $reverse): array
+    {
+        // Negate the stored DECIMALs in SQL to avoid comparing rounded PHP floats.
+        $sign = $reverse ? '-' : '';
+        $rows = $db->direct("select artikel, konto,
+            cast({$sign}anzahl as char) as anzahl, cast(epreis as char) as epreis,
+            cast({$sign}netto as char) as netto, cast({$sign}steuer as char) as steuer,
+            cast(steuersatz as char) as steuersatz, cast({$sign}brutto as char) as brutto
+            from $table where beleg = {id} for update", ['id' => $reportId]);
+        if (!is_array($rows)) {
+            throw new \RuntimeException('Die Positionen für die Stornoprüfung konnten nicht gelesen werden.');
+        }
+
+        $positions = array_map('serialize', $rows);
+        sort($positions, SORT_STRING);
+        return $positions;
     }
 
     public static function set(
