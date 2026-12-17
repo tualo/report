@@ -1,5 +1,17 @@
 # report
 
+## Rabattpositionen
+
+Optional kann `singleprice` im DS der Belegpositionen auf den Feldtyp
+`tualoreportsinglepricediscount` gesetzt werden. Beim Auswählen des Artikels
+`Rabatt` wird ein Prozentsatz von 0 bis 100 abgefragt. Der Einzelpreis entspricht
+diesem Anteil an der Summe der Nettobeträge aller vorherigen Positionen;
+die Menge wird auf -1 gesetzt. Der Betrag wird einmalig berechnet und bei
+späteren Änderungen vorheriger Positionen nicht automatisch angepasst.
+Abbrechen setzt die Artikelauswahl zurück. Andere Artikel verwenden weiterhin
+die normale Preisermittlung. Der Feldtyp muss über das Report-Setup registriert
+und anschließend in der jeweiligen DS-Konfiguration aktiviert werden.
+
 ## Belege speichern
 
 Im geöffneten Belegformular verwendet „Speichern“ in der DS-Toolbar dieselbe

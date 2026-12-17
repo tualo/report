@@ -43,6 +43,27 @@ values (
     'Tualo.report.data.field.SinglePrice'
 );
 
+insert ignore into custom_types (
+    id,
+    xtype_long_classic,
+    xtype_long_modern,
+    extendsxtype_classic,
+    extendsxtype_modern,
+    name,
+    vendor,
+    description
+)
+values (
+    'Tualo.report.data.field.SinglePriceDiscount',
+    'data.field.tualoreportsinglepricediscount',
+    'data.field.tualoreportsinglepricediscount',
+    'Tualo.report.data.field.SinglePrice',
+    'Tualo.report.data.field.SinglePrice',
+    'Tualo.report.data.field.SinglePriceDiscount',
+    'Tualo',
+    'Tualo.report.data.field.SinglePriceDiscount'
+);
+
 
 insert ignore into custom_types (
     id,

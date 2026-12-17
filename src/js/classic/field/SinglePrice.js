@@ -101,7 +101,8 @@ Ext.define('Tualo.report.data.field.SinglePrice', {
     queryArticles: async function (v, rec) {
         //console.log('queryArticles',this,arguments);
         if (!Ext.isEmpty(rec.store)) {
-            let params = {};
+            let params = {},
+                requestedArticle = rec.get('article');
             if (typeof rec.store.getHeader == 'function') params.header = rec.store.getHeader();
             params.position = rec.data;
             let resData = await fetch('./report/price', {
@@ -112,6 +113,7 @@ Ext.define('Tualo.report.data.field.SinglePrice', {
                 body: JSON.stringify(params)
             });
             let data = await resData.json();
+            if (rec.get('article') !== requestedArticle) return;
             this._queriedArticles = rec.get('article');
             rec.set('_queriedArticles', rec.get('article'));
 
@@ -140,6 +142,7 @@ Ext.define('Tualo.report.data.field.SinglePrice', {
                     width: 200,
                     align: 't'
                 });
+                return false;
             }
             if (data.success) {
                 /*
