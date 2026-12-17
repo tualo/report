@@ -95,6 +95,18 @@ test('Laden vorhandener Rabattpositionen öffnet keinen Dialog und ändert keine
     assert.equal(env.deferred.length, 0);
 });
 
+test('eine neue Position mit Standardpreis öffnet beim ersten Artikelwechsel den Rabattdialog', async () => {
+    const env = setup();
+    const discount = env.record();
+    delete discount._singlePriceDiscountState;
+    discount.modified = { article: '' };
+    discount.set('article', 'Rabatt');
+    await openPrompt(env);
+    assert.equal(env.prompts.length, 1);
+    env.prompts.shift()('cancel', '');
+    assert.equal(discount.get('article'), '');
+});
+
 test('ungültige Prozentwerte werden erneut abgefragt; Abbrechen stellt den Artikel wieder her', async () => {
     const env = setup();
     const discount = env.record({ article: 'A', singleprice: 12 });
@@ -198,5 +210,55 @@ for (const toolkit of ['both', 'classic']) {
         assert.equal(values.singleprice, 5);
         assert.equal(values.tax, undefined);
         assert.equal(values._queriedArticles, undefined);
+    });
+}
+
+for (const classicFirst of [true, false]) {
+    test(`classic-Preisermittlung bleibt für Rabattfelder verfügbar (classic zuerst: ${classicFirst})`, async () => {
+        const classes = {};
+        const pending = {};
+        const context = {
+            console,
+            Ext: {
+                isEmpty: value => value == null,
+                id: () => 'combination-id',
+                define(name, definition) {
+                    if (definition.override) {
+                        const apply = () => Object.assign(classes[definition.override].prototype, definition);
+                        if (classes[definition.override]) apply();
+                        else pending[definition.override] = apply;
+                        return;
+                    }
+                    const parent = classes[definition.extend];
+                    classes[name] = function () {};
+                    classes[name].prototype = Object.assign(
+                        Object.create(parent ? parent.prototype : null), definition
+                    );
+                    if (pending[name]) pending[name]();
+                }
+            },
+            fetch: async () => ({ json: async () => ({
+                success: true, singleprice: 20, tax: 19, unit: 'Stk', account: 1, combinations: []
+            }) })
+        };
+        const load = file => vm.runInNewContext(
+            fs.readFileSync(path.join(__dirname, '../src/js', file), 'utf8'), context
+        );
+        if (classicFirst) load('classic/field/SinglePrice.js');
+        load('both/field/SinglePrice.js');
+        load('both/field/SinglePriceDiscount.js');
+        if (!classicFirst) load('classic/field/SinglePrice.js');
+
+        const field = new classes['Tualo.report.data.field.SinglePriceDiscount']();
+        const data = { article: 'A', amount: 1, singleprice: 0 };
+        const rec = {
+            data,
+            store: { getRange: () => [] },
+            get: name => data[name],
+            set: (name, value) => { data[name] = value; }
+        };
+        await classes['Tualo.report.data.field.SinglePrice'].prototype.queryArticles.call(field, 0, rec);
+        assert.equal(data.singleprice, 20);
+        assert.equal(data.tax, 19);
     });
 }

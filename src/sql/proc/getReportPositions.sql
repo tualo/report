@@ -25,7 +25,7 @@ where table_name = concat('blg_pos_', reporttype)
     and ds_column.existsreal = 1
     and ds_column.writeable = 1;
 set flds = concat(
-        flds,
+        ifnull(flds,'"flds":"is null"'),
         ',',
         '"artikelgruppen_artikelnummer",`artikelgruppen`.`artikelnummer`,',
         '"warengruppen_wgsort",`warengruppen`.`wgsort`,',
@@ -33,6 +33,8 @@ set flds = concat(
         '"zugferd_code",`mengeneinheiten`.`code`'
     );
 --    POSITIONEN SQL
+
+
 SET @SQL = concat(
         'select  
         concat("[",ifnull(group_concat( 
