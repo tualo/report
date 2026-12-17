@@ -7,7 +7,7 @@ Ext.define('Tualo.report.data.field.SinglePriceDiscount', {
     convert: function (value, rec) {
         let article = rec.get('article'),
             state = rec._singlePriceDiscountState;
-
+        console.log('convert', value, rec);
         if (!state) {
             state = rec._singlePriceDiscountState = {
                 article: article,
